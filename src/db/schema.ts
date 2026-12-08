@@ -10,6 +10,7 @@ import {
   timestamp,
   index,
   primaryKey,
+  vector,
 } from "drizzle-orm/pg-core";
 
 /**
@@ -192,7 +193,7 @@ export const auditLog = pgTable(
  * with them or invalidate, so we never serve an old model's answer as current.
  */
 export const classificationCache = pgTable("classification_cache", {
-  key: text("key").primaryKey(), // hash(normalizedTitle + destinationCountry)
+  key: text("key").primaryKey(), // hash(normalizedTitle + destinationCountry + classifier version)
   hsCode: text("hs_code").notNull(),
   candidates: jsonb("candidates").$type<Candidate[]>().notNull(),
   confidence: real("confidence"),
@@ -255,6 +256,28 @@ export interface PendingRemoval {
   description?: string;
   rateRaw?: string;
 }
+
+/**
+ * The retrieval knowledge base: one row per small text fragment of an HS heading
+ * (an item phrase, everyday seller words, or the full legal title), with its
+ * bge-small embedding. The classifier is shown the headings whose fragments are
+ * closest to the product text (see src/rag/retrieve.ts).
+ *
+ * Content-hash PK (sha256 of code + text) rather than a uuid: the loader
+ * (`pnpm kb:load`) can then be re-run safely — the same fragment always maps to
+ * the same row. No ANN index on purpose: ~9k rows is a few milliseconds of exact
+ * scan, and exact search keeps results identical to the measured eval.
+ */
+export const hsKbFragments = pgTable(
+  "hs_kb_fragments",
+  {
+    id: text("id").primaryKey(), // sha256(code + "|" + text)
+    code: text("code").notNull(), // 4-digit heading, e.g. '6110'
+    text: text("text").notNull(), // the fragment that was embedded
+    embedding: vector("embedding", { dimensions: 384 }).notNull(), // unit-normalized
+  },
+  (t) => [index("hs_kb_fragments_code_idx").on(t.code)],
+);
 
 // --- JSONB payload shapes (typed at the app layer, not enforced by Postgres) ---
 

@@ -32,10 +32,17 @@ const STEPS: Step[] = [
     example: <><span className="mono">"Cute Cat Hoodie Soft Warm XL Gift"</span> → <span className="mono">"cat cotton hoodie xl"</span></>,
   },
   {
+    title: "Retrieve",
+    one: "Find likely headings",
+    kind: "deterministic",
+    what: "Before the model is asked, the product text is turned into a vector by a small embedding model running inside the app, and compared with about 9,000 fragments of the official tariff headings stored in Postgres (pgvector). The eight closest headings become a shortlist. If retrieval fails, the shipment is still classified without it, and the audit log says so.",
+    example: <><span className="mono">"knitted pullover hoodie"</span> → <span className="mono">6110</span> Jerseys, pullovers… · <span className="mono">6104</span> · <span className="mono">6117</span> · five more</>,
+  },
+  {
     title: "Classify",
     one: "The model proposes",
     kind: "ai",
-    what: "The model returns its three most likely HS codes, a confidence score, and — when the description lacks the detail that decides the code — the questions it would need answered. A product seen before is served from the cache instead of a new model call. The model only proposes; nothing it says about money is used.",
+    what: "The model sees the product and the shortlist, and returns its three most likely HS codes, a confidence score, and — when the description lacks the detail that decides the code — the questions it would need answered. The shortlist is a hint, not a filter: the model may pick outside it. A product seen before is served from the cache instead of a new model call. The model only proposes; nothing it says about money is used.",
     example: <><span className="mono">6110</span> knit pullover (0.91) · <span className="mono">6109</span> t-shirt · <span className="mono">6205</span> woven shirt</>,
   },
   {

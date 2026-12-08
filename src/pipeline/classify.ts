@@ -82,6 +82,24 @@ export interface ClassifyResult {
   verification?: Verification | null;
 }
 
+/**
+ * The one-line product text built from a shipment's fields. Shared by the
+ * classifier prompt and the retrieval query so both look at the same words.
+ */
+export function productText(input: ClassifyInput): string {
+  return [input.rawTitle, input.rawDescription, input.material && `Material: ${input.material}`].filter(Boolean).join(". ");
+}
+
+/**
+ * The version stamp for a classification: the prompt version, plus `+ragN` when
+ * the model was shown a retrieved shortlist of N headings. Stored with every
+ * result and used in the cache key, so an answer produced without the shortlist
+ * is never served as if it had one.
+ */
+export function classifierVersion(shortlistSize: number): string {
+  return shortlistSize > 0 ? `${PROMPT_VERSION}+rag${shortlistSize}` : PROMPT_VERSION;
+}
+
 // Lazy so importing this module never throws when ANTHROPIC_API_KEY is unset
 // (e.g. on Vercel, where the live playground passes a per-request key instead).
 let envClient: Anthropic | null = null;
@@ -110,11 +128,7 @@ export async function classifyWithClaude(
   grounding?: { code: string; title: string }[],
   model: string = MODEL,
 ): Promise<ClassifyResult> {
-  const product = [input.rawTitle, input.rawDescription, input.material && `Material: ${input.material}`]
-    .filter(Boolean)
-    .join(". ");
-
-  let userContent = `Product: ${product}`;
+  let userContent = `Product: ${productText(input)}`;
   if (grounding?.length) {
     const list = grounding.map((c) => `${c.code} — ${c.title}`).join("\n");
     userContent +=
@@ -158,7 +172,7 @@ export async function classifyWithClaude(
     confidence: parsed.confidence,
     missingInfo: parsed.missingInfo,
     model,
-    promptVersion: PROMPT_VERSION,
+    promptVersion: classifierVersion(grounding?.length ?? 0),
     inputTokens,
     outputTokens,
     costUsd: (inputTokens * price.inputPerMTok + outputTokens * price.outputPerMTok) / 1_000_000,

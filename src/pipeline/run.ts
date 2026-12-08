@@ -1,5 +1,6 @@
 import { normalizeTitle, cacheKey } from "./normalize.js";
 import { classifyWithClaude } from "./classify.js";
+import { retrieveGrounding, CLASSIFIER_VERSION } from "./grounding.js";
 import { assess, lineValueUsd } from "./assess.js";
 import { lookupLiveDutyRate } from "./tariff-rules.js";
 import { route } from "./route.js";
@@ -26,10 +27,10 @@ export async function runPipeline(shipmentId: string) {
 
   // step 1 — normalize (deterministic) + derive the cache key
   const normalized = normalizeTitle(s.rawTitle);
-  const key = cacheKey(normalized, s.destinationCountry);
+  const key = cacheKey(normalized, s.destinationCountry, CLASSIFIER_VERSION);
   await saveNormalized(shipmentId, normalized);
 
-  // step 2 — classify, reusing the cache when the same product was seen before
+  // step 2 — retrieve + classify, reusing the cache when the same product was seen before
   const cached = await lookupCache(key);
   let hsCode: string, confidence: number, source: "auto" | "cache";
   let missingInfo: string[] = []; // cache hits were classifiable — no questions
@@ -42,14 +43,19 @@ export async function runPipeline(shipmentId: string) {
     // classifyWithSecondOpinion (two-model agreement check) exists in classify.ts
     // but is deliberately NOT wired in: measured on the eval set it caught 2/10
     // auto-clear errors with 3 false alarms — kept as a documented experiment.
-    const result = await classifyWithClaude(s);
-    await saveClassification(shipmentId, key, result);
+    // Retrieve a shortlist of likely headings first; it never throws, so a
+    // retrieval failure only means the model is asked without the hint.
+    const grounding = await retrieveGrounding(s);
+    await audit(shipmentId, "system:retriever", "retrieved", { shortlist: grounding.shortlist, error: grounding.error });
+
+    const result = await classifyWithClaude(s, undefined, grounding.shortlist);
+    await saveClassification(shipmentId, key, result, { cache: grounding.error === null });
     hsCode = result.hsCode;
     confidence = result.confidence;
     missingInfo = result.missingInfo;
     source = "auto";
     await audit(shipmentId, "system:classifier", "classified", {
-      hsCode, confidence, model: result.model, costUsd: result.costUsd, candidates: result.candidates,
+      hsCode, confidence, model: result.model, promptVersion: result.promptVersion, costUsd: result.costUsd, candidates: result.candidates,
     });
   }
 

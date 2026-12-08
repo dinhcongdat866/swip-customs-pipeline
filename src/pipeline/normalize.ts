@@ -29,9 +29,14 @@ export function normalizeTitle(raw: string): string {
     .trim();
 }
 
-/** Content-addressed cache key. Same product + same destination → same key. */
-export function cacheKey(normalizedTitle: string, destinationCountry: string | null): string {
+/**
+ * Content-addressed cache key. Same product + same destination + same
+ * classifier version → same key. The version is part of the key so that when
+ * the prompt, or what the model is shown, changes, older answers simply stop
+ * matching instead of being served as current.
+ */
+export function cacheKey(normalizedTitle: string, destinationCountry: string | null, version: string): string {
   return createHash("sha256")
-    .update(`${normalizedTitle}|${destinationCountry ?? ""}`)
+    .update(`${normalizedTitle}|${destinationCountry ?? ""}|${version}`)
     .digest("hex");
 }

@@ -105,7 +105,9 @@ for (let i = 0; i < shipmentIds.length; i++) {
     candidates, hsCode, confidence, missingInfo: [], model: "claude-sonnet-4-6", promptVersion: "v2",
     inputTokens: 1180, outputTokens: 90, costUsd: 0.0048, latencyMs: 8600,
   };
-  await saveClassification(id, cacheKey(normalized, s.destinationCountry), r);
+  // Keyed by the seed's own version stamp, so these hand-written answers never
+  // match the live pipeline's cache key (which carries the current version).
+  await saveClassification(id, cacheKey(normalized, s.destinationCountry, r.promptVersion), r);
   await audit(id, "system:classifier", "classified", { hsCode, confidence, model: r.model });
 
   const perUnitUsd = Number(s.declaredValue ?? 0) * (FX_TO_USD[s.currency ?? "USD"] ?? 1);

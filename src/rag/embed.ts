@@ -1,4 +1,9 @@
-import { pipeline, type FeatureExtractionPipeline } from "@xenova/transformers";
+import { env, pipeline, type FeatureExtractionPipeline } from "@xenova/transformers";
+
+// On serverless hosts only /tmp is writable, and the library's default model
+// cache lives inside node_modules. Point it at /tmp so the first call of a cold
+// instance can download the model; warm instances then reuse it.
+if (process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME) env.cacheDir = "/tmp/.transformers-cache";
 
 /**
  * Local, self-hosted sentence embeddings via transformers.js — no API key, no

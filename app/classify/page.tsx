@@ -4,9 +4,10 @@ import { useState } from "react";
 
 interface Result {
   normalized: string;
-  classification: { candidates: { hsCode: string; label?: string; reasoning?: string }[]; hsCode: string; confidence: number; latencyMs: number; costUsd: number; model: string };
+  grounding: { shortlist: { code: string; title: string; score: number }[]; error: string | null };
+  classification: { candidates: { hsCode: string; label?: string; reasoning?: string }[]; hsCode: string; confidence: number; missingInfo: string[]; latencyMs: number; costUsd: number; model: string; promptVersion: string };
   assessment: { dutyAmount: number; taxAmount: number; totalLandedCost: number; complianceFlags: { type: string; severity: string; message: string }[] };
-  decision: { status: "cleared" | "needs_review" | "blocked"; reason: string };
+  decision: { status: "cleared" | "needs_review" | "needs_info" | "blocked"; reason: string };
 }
 
 const EXAMPLES = [
@@ -46,7 +47,7 @@ export default function ClassifyPlayground() {
     <main>
       <h1>Classify a product, live</h1>
       <p className="sub">
-        Runs the real pipeline — classify (Anthropic) → duty/tax → compliance → route — on one product.
+        Runs the real pipeline — retrieve → classify (Anthropic) → duty/tax → compliance → route — on one product.
         Your API key is used for this single call and never stored.
       </p>
 
@@ -108,6 +109,41 @@ export default function ClassifyPlayground() {
           </div>
           <p className="muted" style={{ fontSize: 13, marginTop: 4 }}>{result.decision.reason}</p>
 
+          {result.classification.missingInfo.length > 0 && (
+            <div className="takeaway" style={{ marginTop: 12 }}>
+              <b>The model would ask the shipper:</b>
+              <ul style={{ margin: "6px 0 0", paddingLeft: 20 }}>
+                {result.classification.missingInfo.map((q, i) => <li key={i}>{q}</li>)}
+              </ul>
+            </div>
+          )}
+
+          <h2>Retrieved shortlist</h2>
+          {result.grounding.error ? (
+            <p className="muted" style={{ fontSize: 14, margin: 0 }}>
+              Retrieval was unavailable for this run ({result.grounding.error}), so the model was asked without a shortlist.
+            </p>
+          ) : (
+            <>
+              <p className="muted" style={{ fontSize: 13, margin: "0 0 8px" }}>
+                The {result.grounding.shortlist.length} tariff headings closest to the product text, shown to the model as a hint. It may still pick another.
+              </p>
+              <div className="shortlist">
+                {result.grounding.shortlist.map((g) => {
+                  const picked = g.code === result.classification.hsCode.slice(0, 4);
+                  return (
+                    <div key={g.code} className={`shortlist-row${picked ? " is-picked" : ""}`}>
+                      <strong className="mono">{g.code}</strong>
+                      <span className="shortlist-title">{g.title}</span>
+                      {picked && <span className="badge badge-processing">model's pick</span>}
+                      <span className="mono muted">{g.score.toFixed(2)}</span>
+                    </div>
+                  );
+                })}
+              </div>
+            </>
+          )}
+
           <h2>Top-3 candidates</h2>
           {result.classification.candidates.map((c, i) => (
             <div key={i} style={{ display: "flex", gap: 12, padding: "8px 0", borderBottom: "1px solid #f1f3f5" }}>
@@ -126,7 +162,7 @@ export default function ClassifyPlayground() {
               <tr><td className="muted">Duty</td><td className="mono">${result.assessment.dutyAmount.toFixed(2)}</td></tr>
               <tr><td className="muted">Tax</td><td className="mono">${result.assessment.taxAmount.toFixed(2)}</td></tr>
               <tr><td className="muted">Total landed cost</td><td className="mono">${result.assessment.totalLandedCost.toFixed(2)}</td></tr>
-              <tr><td className="muted">Model · latency · cost</td><td className="mono">{result.classification.model} · {(result.classification.latencyMs / 1000).toFixed(1)}s · ${result.classification.costUsd.toFixed(4)}</td></tr>
+              <tr><td className="muted">Model · version · latency · cost</td><td className="mono">{result.classification.model} · {result.classification.promptVersion} · {(result.classification.latencyMs / 1000).toFixed(1)}s · ${result.classification.costUsd.toFixed(4)}</td></tr>
             </tbody>
           </table>
 

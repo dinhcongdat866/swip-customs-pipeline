@@ -1,6 +1,7 @@
 import { inngest } from "./client.js";
 import { normalizeTitle, cacheKey } from "../pipeline/normalize.js";
 import { classifyWithClaude } from "../pipeline/classify.js";
+import { retrieveGrounding, CLASSIFIER_VERSION } from "../pipeline/grounding.js";
 import { assess, lineValueUsd } from "../pipeline/assess.js";
 import { lookupLiveDutyRate, fetchChapterRules, applyRulesDiff, DEFAULT_CHAPTERS, type FetchedRule } from "../pipeline/tariff-rules.js";
 import { route } from "../pipeline/route.js";
@@ -28,7 +29,7 @@ export const classifyShipment = inngest.createFunction(
 
     // step 1 — normalize (pure, so it can live outside step.run; the write is the step)
     const normalized = normalizeTitle(s.rawTitle);
-    const key = cacheKey(normalized, s.destinationCountry);
+    const key = cacheKey(normalized, s.destinationCountry, CLASSIFIER_VERSION);
     await step.run("normalize", () => saveNormalized(shipmentId, normalized));
 
     // step 2 — cache or classify
@@ -41,15 +42,27 @@ export const classifyShipment = inngest.createFunction(
       source = "cache";
       await step.run("audit-cache", () => audit(shipmentId, "system:cache", "classified", { hsCode, hit: true }));
     } else {
+      // Retrieval is its own step: read-only (safe to retry), and its result is
+      // journaled, so a classify retry reuses the same shortlist instead of
+      // searching again. It never throws — on failure the shortlist is empty,
+      // the shipment is still classified, and the audit entry says why.
+      const grounding = await step.run("retrieve", () => retrieveGrounding(s));
+      await step.run("audit-retrieve", () =>
+        audit(shipmentId, "system:retriever", "retrieved", { shortlist: grounding.shortlist, error: grounding.error }),
+      );
+
       // The only step that can fail/timeout — Inngest retries just this one.
-      const result = await step.run("classify", () => classifyWithClaude(s));
-      await step.run("save-classification", () => saveClassification(shipmentId, key, result));
+      const result = await step.run("classify", () => classifyWithClaude(s, undefined, grounding.shortlist));
+      // An answer made without the shortlist is kept as history but not cached.
+      await step.run("save-classification", () => saveClassification(shipmentId, key, result, { cache: grounding.error === null }));
       hsCode = result.hsCode;
       confidence = result.confidence;
       missingInfo = result.missingInfo;
       source = "auto";
       await step.run("audit-classify", () =>
-        audit(shipmentId, "system:classifier", "classified", { hsCode, confidence, model: result.model, costUsd: result.costUsd }),
+        audit(shipmentId, "system:classifier", "classified", {
+          hsCode, confidence, model: result.model, promptVersion: result.promptVersion, costUsd: result.costUsd,
+        }),
       );
     }
 

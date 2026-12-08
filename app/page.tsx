@@ -75,7 +75,7 @@ export default function Home() {
 
       <section className="section" id="how-it-works">
         <h2>How it works</h2>
-        <p className="sub">Seven steps. Only one of them is a model call. Click a step.</p>
+        <p className="sub">Eight steps. Only one of them asks a language model. Click a step.</p>
         <PipelineFlow />
       </section>
 

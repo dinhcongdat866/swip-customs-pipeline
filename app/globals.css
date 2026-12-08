@@ -237,7 +237,7 @@ tbody tr:hover { background: var(--surface-2); }
 .link-card p { margin: 0; font-size: 14px; color: var(--muted); }
 
 /* ---- interactive pipeline stepper ---- */
-.flow { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 18px; margin: 8px 0 16px; }
+.flow { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 16px; margin: 8px 0 16px; }
 .flow-step {
   position: relative;
   background: var(--surface);
@@ -259,7 +259,7 @@ tbody tr:hover { background: var(--surface-2); }
 .flow-step:not(:last-child)::after {
   content: "→";
   position: absolute;
-  right: -16px;
+  right: -15px;
   top: 50%;
   transform: translateY(-50%);
   color: var(--border-strong);
@@ -341,6 +341,13 @@ tbody tr:hover { background: var(--surface-2); }
 .verdict { display: flex; align-items: center; gap: 8px; font-size: 13px; margin-top: 14px; color: var(--text-2); }
 .takeaway { font-size: 14px; color: var(--text-2); margin: 16px 0 0; padding: 12px 14px; background: var(--surface-2); border-radius: var(--radius-sm); border: 1px solid var(--border); }
 .takeaway b { color: var(--text); }
+
+/* ---- try-it-live: retrieved shortlist ---- */
+.shortlist { border: 1px solid var(--border); border-radius: var(--radius-sm); overflow: hidden; }
+.shortlist-row { display: flex; align-items: baseline; gap: 12px; padding: 8px 12px; font-size: 14px; border-bottom: 1px solid #eef0f3; }
+.shortlist-row:last-child { border-bottom: 0; }
+.shortlist-row.is-picked { background: var(--primary-soft); }
+.shortlist-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-2); }
 
 /* ---- eval case explorer ---- */
 .chips { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }

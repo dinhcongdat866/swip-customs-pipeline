@@ -28,8 +28,18 @@ export async function lookupCache(
   return { hsCode: row.hsCode, candidates: row.candidates, confidence: row.confidence };
 }
 
-/** Append a classification attempt (history) and warm the content cache. */
-export async function saveClassification(shipmentId: string, key: string, r: ClassifyResult): Promise<void> {
+/**
+ * Append a classification attempt (history) and warm the content cache.
+ * `cache: false` records the attempt but keeps it out of the cache — used when
+ * the result was produced in a degraded way (no retrieved shortlist) and must
+ * not be reused for later shipments.
+ */
+export async function saveClassification(
+  shipmentId: string,
+  key: string,
+  r: ClassifyResult,
+  opts: { cache: boolean } = { cache: true },
+): Promise<void> {
   await db.insert(classifications).values({
     shipmentId,
     candidates: r.candidates,
@@ -42,6 +52,7 @@ export async function saveClassification(shipmentId: string, key: string, r: Cla
     costUsd: r.costUsd.toFixed(6),
     latencyMs: r.latencyMs,
   });
+  if (!opts.cache) return;
   await db
     .insert(classificationCache)
     .values({
