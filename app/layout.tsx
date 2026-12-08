@@ -1,6 +1,10 @@
 import type { ReactNode } from "react";
-import Link from "next/link";
+import { Inter, JetBrains_Mono } from "next/font/google";
+import { Nav } from "./_components/nav";
 import "./globals.css";
+
+const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "swap" });
+const mono = JetBrains_Mono({ subsets: ["latin"], variable: "--font-jbmono", display: "swap" });
 
 export const metadata = {
   title: "Customs Pipeline",
@@ -9,20 +13,9 @@ export const metadata = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="en" className={`${inter.variable} ${mono.variable}`}>
       <body>
-        <nav className="nav">
-          <div className="nav-inner">
-            <Link href="/" className="nav-brand">
-              <span>Customs</span> Pipeline
-            </Link>
-            <Link href="/pipeline" className="nav-link">How it works</Link>
-            <Link href="/dashboard" className="nav-link">Dashboard</Link>
-            <Link href="/review" className="nav-link">Review queue</Link>
-            <Link href="/rules" className="nav-link">Rules sync</Link>
-            <Link href="/classify" className="nav-link">Try it live</Link>
-          </div>
-        </nav>
+        <Nav />
         <div className="container">{children}</div>
       </body>
     </html>
